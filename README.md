@@ -55,7 +55,7 @@ Prerequisites (checked by ./install.sh — only missing items are installed via 
   ✓ Homebrew         https://brew.sh (the only prerequisite you install yourself)
   ✓ docker CLI       installed via brew if missing (CLI only — not Docker Desktop)
   ✓ docker compose   installed via brew if missing
-  ✓ colima           installed via brew if missing (skipped if another Docker daemon is running)
+  ✓ colima           installed via brew if missing (coexists with Docker Desktop)
   ✓ go               installed via brew if missing (Go 1.25+; builds vscbox offline from source)
 
   Zero build-time fetches: both the Go CLI/backend (standard library only, GOPROXY=off) and the
@@ -87,9 +87,13 @@ Your code lives in a Docker volume, not a folder on your Mac. Push it to get it 
 ### Installing, upgrading, and uninstalling
 
 - **Built from source, offline:** `./install.sh` installs only missing prerequisites via
-  Homebrew (`colima`, `docker`, `docker-compose`, and `go` — or skips Colima when a Docker
-  daemon is already answering), then compiles `vscbox` and `vscbox-ui` offline with Go
-  (`GOPROXY=off`, standard library only) into `~/.vscbox/bin`. Nothing prebuilt is downloaded,
+  Homebrew (`colima`, `docker`, `docker-compose`, and `go`), then compiles `vscbox` and
+  `vscbox-ui` offline with Go (`GOPROXY=off`, standard library only) into `~/.vscbox/bin`.
+  Colima is always the default runtime so VSCBox controls the VM boundary (`--mount none`,
+  named VMs, Docker-in-box, and `vscbox verify`), and starts with `--activate=false` so it
+  coexists alongside Docker Desktop without changing your active context (set
+  `VSCBOX_RUNTIME=docker ./install.sh` only if you explicitly want a self-managed daemon without
+  VM management or VM verification). Nothing prebuilt is downloaded,
   nothing goes under `/usr/local`, no `sudo` is used, and your shell profile is never edited.
   Once installed, the clone can be deleted.
 - **Upgrading:** Re-run `./install.sh` from a newer checkout. Your global config, VM configs,
@@ -516,12 +520,12 @@ zero skips allowed), complemented by `vscbox verify` against live runtimes:
 | **Proxy sidecar suite** | Egress allowlist parsing, private/loopback/gateway IP blocking, SNI/Host/CONNECT agreement, credential header injection, and response scrubbing | 27 passed, 0 failed, 0 skipped |
 | **Distribution export suite** | Deterministic allowlist export, leak/license checks, offline `install.sh` build from exported tree, and target wipe-safety guards | 28 passed, 0 failed, 0 skipped |
 | **CLI Go unit suite** | Compose/network parsers, workspace CA RFC 5280 DNS name constraints, symlink-safe filesystem primitives, locking, signals, vault cryptography, and proxy/CLI contract parity | 291 passed, 0 failed, 0 skipped |
-| **Black-box CLI parity suite** | End-to-end CLI behavior against stubbed `docker`/`colima`: refusals before runtime calls, exit codes, `--porcelain` contracts, compose hardening, named VMs, Docker-in-box gates, vault flows, and `install.sh` | 2044 passed, 0 failed, 0 skipped |
+| **Black-box CLI parity suite** | End-to-end CLI behavior against stubbed `docker`/`colima`: refusals before runtime calls, exit codes, `--porcelain` contracts, compose hardening, named VMs, Docker-in-box gates, vault flows, and `install.sh` | 2051 passed, 0 failed, 0 skipped |
 | **Web console unit & invariant suite** | Passkey WebAuthn verification, route auth coverage, CSP/XSS guards, bound step-up actions, vault passphrase handling, and UI regression invariants | 156 passed, 0 failed, 0 skipped |
 | **Web console API integration suite** | Live HTTP/SSE flows from the console server against the compiled `vscbox` binary across workspace, VM, secret, file, verify, and vault workflows | 134 steps run, 0 failed, 0 skipped |
 | **Runtime `vscbox verify`** | Live verification on your Mac of container/VM mounts, kernel confinement, egress proxy enforcement, and credential isolation | Run per workspace |
 
-*Last verified: 2026-12-16.*
+*Last verified: 2026-12-17.*
 
 ---
 

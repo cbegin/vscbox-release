@@ -14,7 +14,8 @@
 #
 # It tells you exactly what it will do and asks before doing any of it.
 # Pass --yes to skip the prompt, --dry-run to see the plan and stop.
-# Set VSCBOX_RUNTIME=docker to skip Colima and use a daemon you run yourself.
+# Set VSCBOX_RUNTIME=docker to opt out of Colima and use a daemon you manage
+# yourself (disables VM management, named VMs, Docker-in-box, and VM checks).
 # Set VSCBOX_HOME to install somewhere other than ~/.vscbox.
 
 set -euo pipefail
@@ -86,18 +87,33 @@ fi
 # =============================================================================
 # Work out what is actually missing
 # =============================================================================
-# Only install what is not already here. Someone running Docker Desktop,
-# Podman or OrbStack already has a working daemon and needs no Colima — that
-# is detected by whether `docker info` answers, or forced with VSCBOX_RUNTIME.
-RUNTIME="${VSCBOX_RUNTIME:-}"
-if [ -z "$RUNTIME" ]; then
-  if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-    RUNTIME=docker
-  else
-    RUNTIME=colima
-  fi
-fi
+# Colima is always the default runtime so VSCBox controls the VM boundary
+# (--mount none, named VMs, Docker-in-box, loopback blocking, and VM checks).
+# VSCBox starts Colima with --activate=false and names --context explicitly, so
+# it coexists alongside Docker Desktop without disturbing your active context.
+# Set VSCBOX_RUNTIME=docker explicitly to opt into a daemon you manage yourself.
+RUNTIME="${VSCBOX_RUNTIME:-colima}"
 case "$RUNTIME" in colima|docker) ;; *) die "VSCBOX_RUNTIME must be 'colima' or 'docker' (got: $RUNTIME)" ;; esac
+
+# If an existing global config already sets VSCBOX_RUNTIME, read it line by line
+# (never sourced) so the plan can warn when the kept config disagrees with the
+# runtime this install run chose.
+CONF_RUNTIME=""
+if [ -f "$CONFIG_DIR/vscbox.conf" ] && [ ! -L "$CONFIG_DIR/vscbox.conf" ]; then
+  CONF_RUNTIME="$(awk -v q="'" '
+    /^VSCBOX_RUNTIME=/ {
+      v = substr($0, 16)
+      sub(/[ \t\r]+$/, "", v)
+      n = length(v)
+      if (n >= 2) {
+        c1 = substr(v, 1, 1); c2 = substr(v, n, 1)
+        if ((c1 == "\"" && c2 == "\"") || (c1 == q && c2 == q)) v = substr(v, 2, n - 2)
+      }
+      last = v
+    }
+    END { if (last != "") print last }
+  ' "$CONFIG_DIR/vscbox.conf" 2>/dev/null || true)"
+fi
 
 NEED_BREW_PKGS=""
 if [ "$RUNTIME" = colima ] && ! command -v colima >/dev/null 2>&1; then
@@ -191,12 +207,28 @@ fi
 printf '\n'
 if [ "$RUNTIME" = colima ]; then
   if command -v colima >/dev/null 2>&1; then
-    printf '  %sRuntime: Colima. No daemon is answering; the VM starts on first `vscbox up`.%s\n' "$D" "$N"
+    printf '  %sRuntime: Colima (managed by vscbox; starts on first `vscbox up` without changing your active docker context).%s\n' "$D" "$N"
   else
-    printf '  %sRuntime: Colima, once installed. No daemon is answering; the VM starts on first `vscbox up`.%s\n' "$D" "$N"
+    printf '  %sRuntime: Colima, once installed (managed by vscbox; starts on first `vscbox up` without changing your active docker context).%s\n' "$D" "$N"
   fi
 else
-  printf '  %sRuntime: the container daemon already running on this Mac. Colima is not needed.%s\n' "$D" "$N"
+  printf '  %sRuntime: VSCBOX_RUNTIME=docker (self-managed daemon). Colima is skipped; VM management, named VMs, Docker-in-box, and VM mount verification are unavailable.%s\n' "$D" "$N"
+fi
+if [ -f "$CONFIG_DIR/vscbox.conf" ] && [ ! -L "$CONFIG_DIR/vscbox.conf" ]; then
+  EXISTING_RUNTIME="${CONF_RUNTIME:-colima}"
+  if [ "$EXISTING_RUNTIME" != "$RUNTIME" ]; then
+    if [ "$RUNTIME" = colima ]; then
+      printf '  %s! Note: existing %s/vscbox.conf sets VSCBOX_RUNTIME=%s and will be kept.%s\n' "$Y" "$CONFIG_DIR" "$EXISTING_RUNTIME" "$N"
+      if [ "$EXISTING_RUNTIME" = docker ]; then
+        printf '    %sRun `vscbox set --global VSCBOX_RUNTIME=colima` after upgrading to switch to Colima, or re-run with `VSCBOX_RUNTIME=docker ./install.sh` to upgrade without installing Colima.%s\n' "$D" "$N"
+      else
+        printf '    %sRun `vscbox set --global VSCBOX_RUNTIME=colima` after upgrading to switch to Colima.%s\n' "$D" "$N"
+      fi
+    else
+      printf '  %s! Note: existing %s/vscbox.conf uses VSCBOX_RUNTIME=%s and will be kept (not changed to %s).%s\n' "$Y" "$CONFIG_DIR" "$EXISTING_RUNTIME" "$RUNTIME" "$N"
+      printf '    %sRun `vscbox set --global VSCBOX_RUNTIME=%s` after upgrading to change an existing config.%s\n' "$D" "$RUNTIME" "$N"
+    fi
+  fi
 fi
 
 printf '\nThis will:\n\n'
@@ -218,7 +250,7 @@ else
   printf '  1. %sInstall nothing — every prerequisite above was found.%s\n' "$D" "$N"
 fi
 [ "$RUNTIME" = colima ] \
-  || printf '     %sVSCBOX_RUNTIME=docker: a container daemon is already running; Colima will not be installed.%s\n' "$D" "$N"
+  || printf '     %sVSCBOX_RUNTIME=docker: opted into a self-managed daemon; Colima will not be installed (VM management and VM checks disabled).%s\n' "$D" "$N"
 # vscbox, named in the plan, with what it is and its licence.
 if [ -n "$OLD_VERSION" ] && [ "$OLD_VERSION" = "$NEW_VERSION" ]; then
   printf '  2. Reinstall vscbox %s%s%s into %s%s%s (built from cmd/vscbox with go, offline; bin/vscbox and bin/vscbox-ui replaced by a rename; templates/, etc/ replaced)\n' "$B" "$NEW_VERSION" "$N" "$B" "$CONFIG_DIR" "$N"
