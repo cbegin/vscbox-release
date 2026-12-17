@@ -1,0 +1,2 @@
+# Sentinel file identifying this git repository as the VSCBox distribution mirror.
+# Preserved by dist/export.sh across full wipe-and-sync updates.

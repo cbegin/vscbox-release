@@ -1,0 +1,38 @@
+#!/bin/bash
+# vscbox: ssh ProxyCommand through the workspace's egress proxy. Written into
+# ~/.ssh by vscbox on every `vscbox up`; edits here are replaced.
+#
+# The box has no route out, and ssh does not speak HTTP proxies itself, so
+# ~/.ssh/config runs this for every host: it asks the proxy for a CONNECT
+# tunnel to host:port and then passes bytes both ways. The proxy decides, from
+# egress.allow on your Mac; nothing here can widen that. bash's /dev/tcp is
+# enough, so this works on any image derived from code-server.
+#
+#   usage (from ssh_config):  ProxyCommand ~/.ssh/vscbox-connect %h %p
+host="$1" port="$2"
+proxy_host="${VSCBOX_PROXY_HOST:-egress}" proxy_port="${VSCBOX_PROXY_PORT:-3128}"
+
+exec 3<>"/dev/tcp/$proxy_host/$proxy_port" || {
+  echo "vscbox: cannot reach the egress proxy at $proxy_host:$proxy_port" >&2; exit 1; }
+case "$host" in
+  *:*) target="[$host]:$port" ;;
+  *)   target="$host:$port" ;;
+esac
+printf 'CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n' "$target" "$target" >&3
+
+# The status line, then headers up to the blank line. bash reads a socket one
+# byte at a time, so nothing after the headers (the server's SSH banner) is
+# consumed here.
+cr="$(printf '\r')"
+IFS=' ' read -r _ code _ <&3
+if [ "$code" != 200 ]; then
+  echo "vscbox: the egress proxy refused $target (${code:-no answer})." >&2
+  echo "vscbox: if the box should reach it, run on your Mac:  vscbox allow @NAME@ $target" >&2
+  exit 1
+fi
+while IFS= read -r line <&3; do
+  [ -n "${line%"$cr"}" ] || break
+done
+
+cat <&3 &
+exec cat >&3

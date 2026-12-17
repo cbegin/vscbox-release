@@ -1,0 +1,21 @@
+# Elasticsearch 9 for this workspace — added by `vscbox add <name> elasticsearch`.
+# summary: Elasticsearch 9, single node, security off, host `elasticsearch`
+# connect: curl http://elasticsearch:9200
+#
+# Single-node, security disabled, heap capped at 512 MB: a dev setting, safe
+# only because the port is reachable from inside the VM alone. Data lives in
+# the named volume below: it survives `vscbox reset` and is removed by
+# `vscbox reset --hard` and `vscbox destroy`. curl is the client.
+services:
+  elasticsearch:
+    image: elasticsearch:9.5.7
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    restart: unless-stopped
+
+volumes:
+  esdata:

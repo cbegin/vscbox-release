@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# Local build outputs
+build/
+tmp/
+bin/vscbox-ui
+
+# Generated workspace files if pointed inside a checkout
+.env
+.password
+.secrets
+.egress-ca.pem
+compose.override.yaml
+keys/

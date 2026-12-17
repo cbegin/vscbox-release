@@ -1,0 +1,24 @@
+VSCBOX_PORT|workspace|port|assigned by vscbox new|neutral||edit|true|The port on your Mac the editor is published on
+VSCBOX_PORT_BASE|global|port|8443|neutral||edit|false|Where vscbox new starts looking for a free port
+VSCBOX_BIND_ADDRESS|both|address|127.0.0.1|reaches-mac|127.0.0.1|edit|false|The interface the editor and extra ports are published on; anything but 127.0.0.1 publishes them beyond your Mac
+VSCBOX_EGRESS|both|enum:allowlist,open|allowlist|widens|allowlist|edit|false|allowlist: the box reaches only egress.allow, through the proxy. open: any host
+VSCBOX_EGRESS_ALLOW_PRIVATE|global|cidrs||reaches-mac||edit|false|Private address ranges the egress proxy may connect to, such as an internal package mirror
+VSCBOX_EXTRA_PORTS|both|ports||widens||edit|false|Extra ports published from the box, as port or host:container
+VSCBOX_EXTRA_MOUNTS|both|mounts||reaches-mac||edit|false|Directories of your Mac handed to the box, as host:container[:ro]
+VSCBOX_VM_MOUNTS|vm|paths||reaches-mac||edit|false|Directories of your Mac this VM shares, for VSCBOX_EXTRA_MOUNTS to use
+VSCBOX_SSH_KEY|both|keypath|~/.vscbox/keys/id_ed25519|reaches-mac|none|edit|false|The git key copied into the box, or none
+VSCBOX_VM|workspace|vm|default|widens||edit|false|The named VM this workspace runs in (default, or one created with vscbox vm create)
+VSCBOX_DOCKER|workspace|bool|false|widens|false|edit|false|A rootless Docker daemon of the box's own; needs a non-default VM with VSCBOX_VM_DOCKER=true
+VSCBOX_BASE_IMAGE|both|image|codercom/code-server:latest|widens||edit|false|The image image/Dockerfile builds FROM; must derive from codercom/code-server
+VSCBOX_TIMEZONE|both|timezone|UTC|neutral||edit|false|The timezone inside the box
+VSCBOX_GIT_USER_NAME|both|text||neutral||edit|false|git author and committer name in the box
+VSCBOX_GIT_USER_EMAIL|both|text||neutral||edit|false|git author and committer email in the box
+VSCBOX_VM_CPUS|vm|size|4|neutral||edit|false|CPUs for this VM; applies when the VM next starts
+VSCBOX_VM_MEMORY|vm|size|8|neutral||edit|false|Memory in GB for this VM; applies when the VM next starts
+VSCBOX_VM_DISK|vm|size|60|neutral||edit|false|Disk in GB for this VM; applies when the VM next starts
+VSCBOX_VM_TYPE|vm|enum:vz,qemu|vz|neutral||edit|false|The hypervisor Colima uses; applies when the VM next starts
+VSCBOX_MOUNT_TYPE|vm|enum:virtiofs,sshfs|virtiofs|neutral||edit|false|How the VM shares VSCBOX_VM_MOUNTS; applies when the VM next starts
+VSCBOX_VM_DOCKER|vm|bool|false|widens|false|edit|false|Permit rootless Docker-in-box in this VM (enables unprivileged user namespaces; refused on default)
+VSCBOX_SECRETS_FILE|global|path||reaches-mac||terminal|false|A file on your Mac passed into every box instead of its own .secrets
+VSCBOX_RUNTIME|global|enum:colima,docker|colima|reaches-mac|colima|terminal|false|colima: vscbox starts and checks the VM. docker: a runtime you manage, which vscbox cannot check
+VSCBOX_WORKSPACES_DIR|global|path|~/vscboxes|neutral||terminal|false|Where workspaces live; moving it hides every workspace until they are moved too

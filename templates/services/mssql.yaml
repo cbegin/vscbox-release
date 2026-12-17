@@ -1,0 +1,23 @@
+# Microsoft SQL Server 2025 for this workspace — added by `vscbox add <name> mssql`.
+# summary: SQL Server 2025 (amd64 image; emulated on Apple Silicon), host `mssql`
+# connect: sqlcmd -S mssql -U sa -P 'Dev_Passw0rd!'
+#
+# The server image is amd64-only. On Apple Silicon the `platform` line runs it
+# under emulation, which works but is slow; check the current image tag before
+# relying on it. Data lives in the named volume below: it survives
+# `vscbox reset` and is removed by `vscbox reset --hard` and `vscbox destroy`.
+# The password is dev-only — the port is reachable only from inside the VM.
+# The sqlcmd client for the box is the SQL Server stanza in image/Dockerfile.
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "Dev_Passw0rd!"
+    volumes:
+      - mssqldata:/var/opt/mssql
+    restart: unless-stopped
+
+volumes:
+  mssqldata:

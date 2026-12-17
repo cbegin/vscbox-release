@@ -1,0 +1,17 @@
+# MongoDB 8 for this workspace — added by `vscbox add <name> mongo`.
+# summary: MongoDB 8 server, reachable from the box at host `mongo`
+# connect: mongosh mongodb://mongo
+#
+# Data lives in the named volume below: it survives `vscbox reset` and is
+# removed by `vscbox reset --hard` and `vscbox destroy`. No password — the
+# port is reachable only from inside the VM. The mongosh client for the box
+# is the MongoDB stanza in image/Dockerfile (it needs Node).
+services:
+  mongo:
+    image: mongo:8
+    volumes:
+      - mongodata:/data/db
+    restart: unless-stopped
+
+volumes:
+  mongodata:

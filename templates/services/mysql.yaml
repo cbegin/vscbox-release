@@ -1,0 +1,19 @@
+# MySQL 8.4 LTS for this workspace — added by `vscbox add <name> mysql`.
+# summary: MySQL 8.4 LTS server, reachable from the box at host `mysql`
+# connect: mysql --skip-ssl-verify-server-cert -h mysql -u root -pdev
+#
+# Data lives in the named volume below: it survives `vscbox reset` and is
+# removed by `vscbox reset --hard` and `vscbox destroy`. The password is
+# dev-only — the port is reachable only from inside the VM. The mysql client
+# for the box is the MySQL stanza in image/Dockerfile.
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: dev
+    volumes:
+      - mysqldata:/var/lib/mysql
+    restart: unless-stopped
+
+volumes:
+  mysqldata:

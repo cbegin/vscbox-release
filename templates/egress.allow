@@ -1,0 +1,60 @@
+# Where this workspace's box may connect — everything else is refused.
+#
+# One host per line; everything after a # is a comment. Written by
+# `vscbox new`; yours to edit. `vscbox allow <name> <host>` adds a line and
+# applies it to a running workspace; after editing by hand, run `vscbox up`.
+# `vscbox egress <name>` shows what the box asked for and what was refused.
+#
+#   example.com         example.com, on ports 80 and 443
+#   example.com:22      example.com, on port 22 only (list :443 too if needed)
+#   *.example.com       exactly one label deeper: a.example.com, not a.b.example.com
+#   **.example.com      any depth below: a.example.com, a.b.example.com
+#                       (neither wildcard matches example.com itself)
+#
+# Host names by default: no scheme, no path, no public IP addresses, no CIDRs.
+# An exact private IP literal (e.g. 192.168.1.50:11434 or [fd00::1]:11434) is
+# accepted only when global VSCBOX_EGRESS_ALLOW_PRIVATE covers it. A bare * is
+# refused; to switch the allowlist off, set VSCBOX_EGRESS=open in vscbox.conf.
+#
+# Whatever is listed, the proxy refuses to connect to a loopback, link-local,
+# VM-gateway (192.168.5.2), or non-exempt private/CGNAT address, so a name here
+# that resolves to your Mac, the VM or an unexempted local host is refused anyway.
+#
+# Only what runs INSIDE the box needs to be here. Image builds (`vscbox up`
+# building image/Dockerfile) run in the VM's daemon, not in the box, so the
+# downloads a Dockerfile stanza makes are not affected by this file.
+
+# --- git hosting ---------------------------------------------------------------
+github.com
+api.github.com
+codeload.github.com
+**.githubusercontent.com
+gitlab.com
+bitbucket.org
+# git over SSH (vscbox sets up ~/.ssh to go through the proxy)
+github.com:22
+gitlab.com:22
+bitbucket.org:22
+
+# --- the editor: extensions from Open VSX ---------------------------------------
+open-vsx.org
+openvsx.eclipsecontent.org
+
+# --- Claude Code -----------------------------------------------------------------
+api.anthropic.com
+claude.ai
+platform.claude.com
+# Where Claude Code's native build comes from (`claude install`, and its
+# updates). The npm-installed one in the stanza updates from the npm registry.
+downloads.claude.ai
+
+# --- package registries ------------------------------------------------------------
+# Not listed here: each language's registries come from the stanza you
+# uncomment in image/Dockerfile, which carries a `# vscbox-egress:` line naming
+# them. Uncommenting the Python stanza is already how you say this is a Python
+# workspace, so it is also what permits pypi.org — and a workspace that installs
+# no Go toolchain never permits proxy.golang.org.
+#
+# `vscbox verify` prints the allowlist the proxy is enforcing, stanza entries
+# included. To add a registry without a stanza (a private mirror, a language
+# you installed by hand), put it here or run `vscbox allow <name> <host>`.

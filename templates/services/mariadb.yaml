@@ -1,0 +1,19 @@
+# MariaDB 11 for this workspace — added by `vscbox add <name> mariadb`.
+# summary: MariaDB 11 server, reachable from the box at host `mariadb`
+# connect: mysql -h mariadb -u root -pdev
+#
+# Data lives in the named volume below: it survives `vscbox reset` and is
+# removed by `vscbox reset --hard` and `vscbox destroy`. The password is
+# dev-only — the port is reachable only from inside the VM. The client for
+# the box is the MariaDB stanza in image/Dockerfile.
+services:
+  mariadb:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: dev
+    volumes:
+      - mariadbdata:/var/lib/mysql
+    restart: unless-stopped
+
+volumes:
+  mariadbdata:

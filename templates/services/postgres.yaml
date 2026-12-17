@@ -1,0 +1,23 @@
+# PostgreSQL 18 for this workspace — added by `vscbox add <name> postgres`.
+# summary: PostgreSQL 18 server, reachable from the box at host `postgres`
+# connect: psql postgresql://postgres:dev@postgres/postgres
+#
+# Data lives in the named volume below: it survives `vscbox reset` and is
+# removed by `vscbox reset --hard` and `vscbox destroy`. The password is
+# dev-only — the port is reachable only from inside the VM. The psql client
+# for the box is the PostgreSQL stanza in image/Dockerfile.
+#
+# The volume is mounted at /var/lib/postgresql, not .../data: from 18 the
+# image keeps its data in a directory per major version under it, so a later
+# major can be upgraded beside the old one in the same volume.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: dev
+    volumes:
+      - pgdata:/var/lib/postgresql
+    restart: unless-stopped
+
+volumes:
+  pgdata:

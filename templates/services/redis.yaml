@@ -1,0 +1,17 @@
+# Redis 8 for this workspace — added by `vscbox add <name> redis`.
+# summary: Redis 8 server, reachable from the box at host `redis`
+# connect: redis-cli -h redis
+#
+# Data lives in the named volume below: it survives `vscbox reset` and is
+# removed by `vscbox reset --hard` and `vscbox destroy`. No password — the
+# port is reachable only from inside the VM. The redis-cli client for the box
+# is the Redis stanza in image/Dockerfile.
+services:
+  redis:
+    image: redis:8
+    volumes:
+      - redisdata:/data
+    restart: unless-stopped
+
+volumes:
+  redisdata:

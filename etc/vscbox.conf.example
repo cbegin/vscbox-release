@@ -1,0 +1,214 @@
+# VSCBox global settings
+#
+# Copy to ~/.vscbox/vscbox.conf (install.sh does this for you).
+#
+# Everything here is commented out and shows the built-in default. Uncomment a
+# line to change it for every workspace. A workspace's own vscbox.conf
+# overrides this file; environment variables override both. The exceptions are
+# VSCBOX_WORKSPACES_DIR, VSCBOX_RUNTIME, VSCBOX_SECRETS_FILE and
+# VSCBOX_EGRESS_ALLOW_PRIVATE: those are read only from here and the
+# environment, so a workspace config cannot change them.
+# Per-VM settings (VSCBOX_VM_CPUS/MEMORY/DISK/TYPE/MOUNTS/DOCKER and
+# VSCBOX_MOUNT_TYPE) live in ~/.vscbox/vms/<name>.conf (`vscbox vm set`), not
+# in this file.
+#
+# This file is parsed, never executed. Only KEY=VALUE lines are read, so nothing
+# in here can run a command. The one expansion is a leading ~/ or $HOME/ in a
+# value; $(...), backticks and other variables are stored as literal text.
+# A comment must be on a line of its own: everything after the = is the value,
+# so VSCBOX_PORT=8443 # mine sets the port to "8443 # mine".
+
+# =============================================================================
+# Where things live
+# =============================================================================
+
+# Parent directory for all workspaces. Each `vscbox new <name>` creates a
+# folder here with that workspace's config. Your code is NOT here: it lives in
+# each workspace's <name>_work Docker volume, with no path on your Mac. No VM
+# shares any directory below this, or anywhere else.
+#VSCBOX_WORKSPACES_DIR=$HOME/vscboxes
+
+# =============================================================================
+# Network access
+# =============================================================================
+
+# Interface the editor is published on. 127.0.0.1 keeps it off your network.
+# Other workspaces' containers cannot reach it either: under the egress
+# allowlist they have no route to your Mac's 127.0.0.1, and vscbox also drops
+# that path in the VM (README.md, "Known gaps"). The workspace password
+# protects the editor regardless.
+#
+# Changing this to 0.0.0.0 exposes your editor — and everything it can reach —
+# to your local network. There is no good reason to do this on a laptop.
+#VSCBOX_BIND_ADDRESS=127.0.0.1
+
+# First port to try when assigning one to a new workspace. Each workspace gets
+# the next free port from here upward, fixed at creation time.
+#VSCBOX_PORT_BASE=8443
+
+# Where the box may connect. `allowlist`: the box — the editor and every
+# service next to it — sits on a network with no route out, and its one way out
+# is an egress proxy that connects only to the hosts in the workspace's
+# egress.allow, and never to a loopback, private or link-local address (your
+# Mac's 127.0.0.1, your local network, the VM). `open`: the box connects to any
+# host directly. A workspace may set this in its own
+# vscbox.conf; `vscbox up` warns about `open` and `vscbox verify` reports it.
+# The proxy image (mitmproxy, pinned by digest, ~100 MB) is pulled on the first
+# `vscbox up`. See README.md, "Network access".
+#VSCBOX_EGRESS=allowlist
+
+# Private address ranges the egress proxy may connect to after all, for hosts
+# on a corporate or local network (an internal package mirror, a git server, a
+# LAN LLM host). Space-separated CIDRs; each workspace still has to list either
+# the host name or the exact private IP literal (e.g. 192.168.1.50:11434 or
+# [fd00::1]:11434) in its egress.allow. Only this file and the environment can
+# set it. A range containing 192.168.5.2 (the VM's gateway to your Mac's
+# 127.0.0.1), loopback or link-local is refused.
+#VSCBOX_EGRESS_ALLOW_PRIVATE=10.20.0.0/16
+
+# =============================================================================
+# The editor image
+# =============================================================================
+
+# Every workspace builds its own image from its image/Dockerfile on each
+# `vscbox up`. This is the base those Dockerfiles start FROM, for workspaces
+# that do not set their own. Pin a version for reproducibility:
+#   codercom/code-server:4.106.1
+# or name a team image that itself derives from codercom/code-server:
+#   ghcr.io/yourteam/devbox:2026.09
+# `latest` gets you fixes automatically; a pin gets you predictability. For a
+# security tool, a pin you review and bump deliberately is the better habit.
+#VSCBOX_BASE_IMAGE=codercom/code-server:latest
+
+# Timezone inside containers.
+#VSCBOX_TIMEZONE=UTC
+
+# =============================================================================
+# Container runtime and virtual machines
+# =============================================================================
+#
+# On macOS the container runtime runs Linux inside a VM, and THAT VM is the
+# actual security boundary. Which runtime vscbox drives is global; individual
+# VMs (including `default`) are configured in ~/.vscbox/vms/<name>.conf with
+# `vscbox vm create` and `vscbox vm set`.
+
+# Which runtime to drive. Currently 'colima' is the supported and tested value.
+# Set to 'docker' if you manage Docker Desktop or another daemon yourself, and
+# vscbox will use whatever daemon is already running (only `default` exists).
+#VSCBOX_RUNTIME=colima
+#
+# Per-VM settings live in ~/.vscbox/vms/<name>.conf (never here):
+#   vscbox vm list
+#   vscbox vm create work --cpus 6 --memory 12
+#   vscbox vm set default VSCBOX_VM_CPUS=6
+#   vscbox vm set default VSCBOX_VM_MOUNTS=/path/to/share
+#   vscbox vm restart default
+#
+# By default every VM starts with `--mount none` (shares nothing on your Mac)
+# and VSCBOX_VM_DOCKER=false. `default` never permits VSCBOX_VM_DOCKER=true.
+#
+# Reference of per-VM keys and built-in defaults (stored in ~/.vscbox/vms/<name>.conf,
+# never read from this global file; change with `vscbox vm set <vm> KEY=VALUE`):
+#VSCBOX_VM_CPUS=4
+#VSCBOX_VM_MEMORY=8
+#VSCBOX_VM_DISK=60
+#VSCBOX_VM_TYPE=vz
+#VSCBOX_MOUNT_TYPE=virtiofs
+#VSCBOX_VM_MOUNTS=
+#VSCBOX_VM_DOCKER=false
+
+# =============================================================================
+# Git credentials
+# =============================================================================
+#
+# VSCBox generates one ed25519 key on first use and shares it across every
+# workspace. `vscbox key` shows it; `vscbox pubkey` prints just the public half
+# for pasting into GitHub.
+#
+# Sharing one key is deliberate. A per-workspace key would have the same
+# account-wide rights on the forge, so it buys attribution rather than
+# containment — while having N keys to register is exactly the friction that
+# stops people using isolation at all. What bounds the damage is what you
+# authorise the key to do and how fast you can revoke it:
+#
+#   - register it as a DEPLOY KEY on the specific repositories you need, or on
+#     a machine user, rather than on your personal account
+#   - never point this at your own ~/.ssh key
+#   - revoke and regenerate the moment a workspace looks wrong:
+#       rm ~/.vscbox/vault/git-key.vault ~/.vscbox/keys/id_ed25519.pub && vscbox key
+#
+# Yes, code running in a workspace can read this key. That is the accepted
+# trade: an isolated environment nobody can push from is an isolated
+# environment nobody uses.
+#
+# The default private key is sealed in ~/.vscbox/vault/git-key.vault (mode 600)
+# and streamed into the box via an in-memory tar archive; only the public half
+# lives in ~/.vscbox/keys/id_ed25519.pub. ~/.vscbox is created 0700 and kept
+# outside ~/.config deliberately so it is not version-controlled by accident.
+#
+# Point at a different private key (its .pub must sit alongside it), or set to
+# `none` to give workspaces no key at all. Anything under ~/.ssh, or the other
+# credential stores (~/.aws, ~/.gnupg, ~/.config, ~/.docker, ~/.kube, ~/Library),
+# is refused.
+#VSCBOX_SSH_KEY=$HOME/.vscbox/keys/id_ed25519
+
+# =============================================================================
+# Extra published ports
+# =============================================================================
+#
+# Space-separated. Each is published on VSCBOX_BIND_ADDRESS — the same interface
+# as the editor — so an extra port can never be more exposed than the editor it
+# belongs to. Either "port" or "hostport:containerport".
+#
+# You need this to reach a dev server running inside the workspace from your
+# Mac's browser, and for any tool that expects a callback to land inside the
+# container. Other workspaces' containers can no longer reach these ports: the
+# container path to your Mac's loopback is blocked in the VM (README.md,
+# "Known gaps") — which matters, since a dev server usually has no password.
+#
+# Almost always better set per-workspace than globally.
+#VSCBOX_EXTRA_PORTS=3000 5173
+
+# =============================================================================
+# Secrets
+# =============================================================================
+#
+# Optional external plaintext file of KEY=VALUE lines, overriding the
+# per-workspace encrypted `.vault` for every workspace. Leave unset to keep all
+# secrets sealed in the passphrase vault (~/.vscbox/vault/vault.json and each
+# workspace's `.vault`, mode 600).
+#
+# A secret reaches the box in `env` mode (its real value, as an environment
+# variable) or `proxy` mode (a placeholder; the egress proxy adds the real
+# value for the hosts in the workspace's secrets.bindings). Known aliases
+# default to proxy. `vscbox secret <name>` lists each one's mode.
+#
+# Only this file and the environment can set VSCBOX_SECRETS_FILE; a workspace's
+# vscbox.conf that tries is ignored with a warning. When set, keep the file
+# mode 600 (vscbox warns if it is not); it must be the file itself, not a
+# symlink.
+#VSCBOX_SECRETS_FILE=
+
+# =============================================================================
+# Defaults inherited by new workspaces
+# =============================================================================
+
+# Git identity inside containers. The container deliberately cannot read your
+# Mac's ~/.gitconfig, so set this if you commit from inside the editor.
+#VSCBOX_GIT_USER_NAME=Your Name
+#VSCBOX_GIT_USER_EMAIL=you@example.com
+
+# Additional mounts for every workspace. Almost always the wrong place for this
+# — prefer setting it per-workspace. vscbox refuses your home directory and
+# everything above it, ~/Documents, ~/Desktop, ~/Downloads, ~/Library and the
+# credential stores (~/.ssh, ~/.aws, ~/.config, ~/.gnupg, ~/.docker, ~/.kube,
+# ~/.vscbox), but it cannot save you from a merely unwise mount. `vscbox
+# verify` lists every host path it finds mounted.
+#VSCBOX_EXTRA_MOUNTS=
+
+# VSCBOX_DOCKER is deliberately NOT settable here. A box with its own Docker
+# daemon runs with its confinement reduced, so that choice belongs to the one
+# workspace making it: put VSCBOX_DOCKER=true in that workspace's own
+# vscbox.conf, and assign it to a named VM created with `--docker`
+# (`vscbox vm create <vm> --docker`). Set here it is ignored, with a warning.
+# See README.md, "Docker inside the box".

@@ -1,0 +1,303 @@
+vscbox — run VS Code inside a container, out of reach of your home directory and keys
+
+USAGE
+  vscbox <command> [workspace]
+
+WORKSPACES
+  new <name> [--vm <vm>]
+                    Create a workspace (a folder with its own config) assigned
+                    to <vm> (default: default); names are lowercase letters,
+                    digits, - and _
+  list              List workspaces and their state
+  destroy <name>    Delete a workspace permanently, its code volume included
+                    (you must type its name; never deletes any VM)
+
+YOUR CODE
+  Your code lives in a Docker volume, not in a folder on your Mac. Nothing the
+  box writes can be read by anything on your Mac, so a repo-authored git hook,
+  direnv, make or a Spotlight importer never gets to run with your privileges.
+  It comes in with `git clone` in the box's own terminal, and leaves with
+  `git push`. When it is not in git yet:
+
+  cp <name>:/workspace[/path] <file.tar>
+                    Copy code OUT of the box, as a tar archive
+  cp <path> <name>:/workspace[/path]
+                    Copy a file or folder from your Mac INTO the box
+  export <name> [file.tar]
+                    The whole workspace out, in one file
+
+RUNNING
+  up <name>         Start it, and print the editor's URL
+  up <name> --switch-vm
+                    Move it to its newly configured VM, deleting everything it
+                    had in the VM it leaves (asks for its name first; never
+                    deletes any VM)
+  down <name> [--stop-vm]
+                    Stop it. Leaves the VM running by default; --stop-vm stops
+                    the VM too if no other workspace or container is running in it
+  restart <name>    Restart its containers as they are. Applies no saved change:
+                    up does, on a running workspace too
+  reset <name>      Re-fetch the base image, rebuild, recreate the container; keeps extensions and credentials
+  reset <name> --hard   Also rebuild without cache and wipe extensions, settings and
+                    stored credentials. Never touches your code volume
+  edit <name> [dockerfile|conf]
+                    Open the workspace's image/Dockerfile (or vscbox.conf) in $EDITOR
+  add <name> [service]
+                    Add a database or other container (postgres, redis, ...) as a
+                    compose file under services/; no argument lists what is available
+  open <name>       Open the editor in your browser
+  password <name> [--copy | --new]
+                    Print the editor's password (up does not). --copy puts it
+                    on the clipboard instead; --new makes a new one, which the
+                    editor takes on the next up
+
+NETWORK
+  allow <name> <host[:port]>...
+                    Let the box reach another host: adds it to egress.allow and
+                    applies it to a running workspace
+  egress <name>     Follow the egress proxy's log: each connection the box asked
+                    for, allowed or refused, and why
+
+INSPECTING
+  status [name]     Show container status
+  logs <name>       Follow logs
+  where [name]      Where a workspace's pieces are: its files on your Mac and what
+                    reads each, its volumes in the VM, what each container mounts,
+                    and what of your Mac the VM can see. No name: the app and all
+                    registered VMs
+  shell <name>      Open a shell inside the container
+  verify <name>     Check what compose reads on your Mac, which host paths the
+                    container and the VM can see, and where the box can connect
+
+CREDENTIALS
+  key               Show (creating if needed) the shared SSH key for git
+  pubkey [name]     Print just the public key, for pasting into GitHub
+  secret <name> [KEY | alias] [--unset | --env | --proxy [--domains h,h] [--header name]]
+                    List secrets and how each reaches the box, set one (hidden
+                    input), remove one, or switch its mode: --env passes the real
+                    value into the box; --proxy gives the box a placeholder and the
+                    proxy adds the value for those hosts only.
+                    Well-known credentials have an alias that says where to get the
+                    value and binds it for you:
+                      claude      a subscription token (`claude setup-token`; Claude Code)
+                      claude-api  a Console API key (Claude Code, OpenCode, Aider)
+                      github      a token for the API and git over HTTPS
+                      openai      an OpenAI API key (OpenCode, Codex, Aider)
+                      openrouter  an OpenRouter key (OpenCode, Aider)
+                      gemini      a Gemini API key (OpenCode, Antigravity CLI, Aider)
+                      opencode    an OpenCode Zen key (OpenCode)
+                      xai         an xAI API key (Grok CLI, OpenCode, Aider)
+  secret copy <from> <to> [KEY...] [--force]
+                    Copy one or more (or all) secrets from one workspace to
+                    another, re-sealed directly in the vault without printing
+                    values; preserves proxy bindings, recomputes placeholders,
+                    refuses collisions without --force, and refuses downgrading
+                    a destination proxy secret to env mode
+  vault init        Create the passphrase-encrypted vault and migrate any
+                    existing plaintext secret files automatically
+  vault status      Show vault state, KDF parameters, console lock state and
+                    any stray plaintext secret files
+  vault lock        Lock the running web console's vault key in memory and
+                    cancel any pending terminal approvals
+  vault passphrase  Change the vault passphrase without re-encrypting workspaces
+  vault migrate [<name>] [--force]
+                    Seal stray plaintext secret files into the vault and remove
+                    the originals (--force overwrites existing vault keys)
+  vault reset       Delete the vault and every workspace's .vault file (asks for
+                    RESET to confirm; use when a passphrase is lost)
+  --passphrase-fd N Read the vault passphrase from file descriptor N (0 or 3-1024;
+                    accepted before or after the command name; bypasses console
+                    approval over agent.sock)
+  doctor            Check prerequisites, configuration, FileVault, vault and modes
+
+WEB CONSOLE
+  ui [--port N] [--enrol]
+                    Run the web console at http://localhost:7300, in the
+                    foreground; ctrl-C stops it. The first run prints a one-time
+                    link to set up a passkey; --enrol prints a new one, to add
+                    or replace a passkey. It listens on the IPv6 loopback only;
+                    while its vault is unlocked it also approves terminal vscbox
+                    commands over ~/.vscbox/ui/agent.sock (passkey step-up)
+
+SCRIPTING (and the web console, which runs these rather than reimplementing them)
+  check <name> [--file dockerfile|compose|egress|service:<svc>]
+                    Every check `up` makes before it touches the runtime, and
+                    nothing after: "would up refuse this?" With --file, the
+                    content on stdin is checked in place of that file
+  settings [<name> | --global]
+                    Every setting, its type and risk; or each one's value in
+                    effect for a workspace (or globally) and where it came from
+  stanzas <name>    The Dockerfile's stanzas, each on, off or mixed
+  stanza <name> on|off <stanza> [--expect <version>]
+                    Switch one stanza, uncommenting or commenting exactly its
+                    instruction lines
+  set <name|--global> KEY=VALUE | --unset KEY [--expect <version>]
+                    Write one setting, checked against its type, keeping the
+                    file's comments
+  file <name> get|put <kind> [--expect <version>]
+                    Read or write image/Dockerfile (dockerfile), compose.yaml
+                    (compose), egress.allow (egress) or services/<svc>.yaml
+                    (service:<svc>). put reads stdin, and refuses content that
+                    would add something up refuses
+  file <name> restore <kind> previous|template
+                    Put back the version before the last save, or the template
+  file <name> delete service:<svc>
+                    Remove a service's file. Its data volume is kept
+  stats <name>      CPU, memory and network per container
+VIRTUAL MACHINES (Colima)
+  vm list           List default, every registered VM, and any orphan vscbox-* profiles
+  vm create <name> [--cpus N] [--memory N] [--disk N] [--vm-type vz|qemu] [--mount-type virtiofs|sshfs] [--docker] [--start]
+                    Create a named VM (~/.vscbox/vms/<name>.conf, Colima profile vscbox-<name>)
+  vm start [name]   Start a VM (default: default) with loopback (+ userns if --docker)
+  vm stop [name] [--force]
+                    Stop a VM to free its memory, stopping workspaces running in it first
+  vm restart [name] [--force]
+                    Restart a VM so its settings apply, stopping and starting again
+                    the workspaces running in it
+  vm delete <name> [--force]
+                    Delete an unreferenced named VM and its Colima profile/disk
+                    (refuses default and any VM referenced by a workspace)
+  vm settings [name]
+                    Show a VM's settings in effect and their sources
+  vm set <name> KEY=VALUE | --unset KEY [--expect <version>]
+                    Write one VM setting in ~/.vscbox/vms/<name>.conf
+
+  --porcelain       On any command but shell, edit and uninstall: output as
+                    tab-separated records, ending with a `result` record
+  Exit codes: 0 done, 1 failed, 2 usage, 3 refused by a check, 4 busy (another
+  command holds the workspace, or the console approval queue is full), 5
+  conflict (the file changed since --expect's version), 6 not found, 7
+  cancelled (a confirmation or console approval was declined, as in destroy),
+  8 locked (the vault must be unlocked to run this command, or a 60s console
+  approval request timed out)
+  A workspace runs one command at a time, from a terminal and the web console
+  alike; a second is refused with what is running.
+
+INSTALL
+  uninstall [--all] Remove vscbox, asking before each step. Your code is never
+                    deleted without a typed confirmation. --all also offers the
+                    Colima VMs and Homebrew packages.
+  version, help
+
+FILES
+  ~/.vscbox/bin/vscbox            the command — add ~/.vscbox/bin to your PATH
+  ~/.vscbox/vscbox.conf           global settings (all optional)
+  ~/.vscbox/vms/<name>.conf       per-VM settings (mode 600; default uses defaults until created)
+  ~/.vscbox/vault/                the passphrase-encrypted vault (vault.json, git-key.vault)
+  ~/.vscbox/keys/                 the public half of the shared git key (id_ed25519.pub)
+  ~/vscboxes/<name>/vscbox.conf   per-workspace settings, override global (not VM ones)
+  ~/vscboxes/<name>/image/Dockerfile   what is installed — built on every `up`
+  ~/vscboxes/<name>/services/     extra containers, one compose file each (vscbox add)
+  ~/vscboxes/<name>/.vault        encrypted workspace secrets, editor password and egress CA key (mode 600)
+  ~/vscboxes/<name>/secrets.bindings  which secrets the proxy injects, and for which hosts
+  ~/vscboxes/<name>/egress.allow  the hosts the box may connect to; everything else is refused
+  (your code)                     the <name>_work Docker volume, mounted at /workspace
+                                   in the box. No path on your Mac holds it
+  (the git key in the box)        the <name>_ssh-keys Docker volume. The key is copied
+                                   in with `docker cp` at `up`; no host path carries it
+
+  In config values only a leading ~/ or $HOME/ is expanded. Nothing is executed.
+
+THE ONE RULE
+  A box sees no path on your Mac, and neither does the VM: it is started with
+  `--mount none`. Your code is a Docker volume and the git key arrives with
+  `docker cp`, so no host directory is shared at all — `vscbox verify` fails if
+  one is.
+  VSCBOX_EXTRA_MOUNTS is the one way to hand a box a directory of your Mac's,
+  and if you find yourself adding your home directory to it you have removed
+  the reason this exists. vscbox refuses your home and everything above it,
+  Documents/Desktop/Downloads, ~/Library and the credential stores (~/.ssh,
+  ~/.aws, ~/.config, ~/.gnupg, ~/.docker, ~/.kube), for a mount and for
+  `vscbox cp` alike, and `vscbox verify` lists every host path it finds.
+  VM settings live in ~/.vscbox/vms/<name>.conf (`vscbox vm set`), never in
+  global or workspace vscbox.conf; global-only settings (such as
+  VSCBOX_SECRETS_FILE and VSCBOX_EGRESS_ALLOW_PRIVATE) are read from the global
+  config and environment only, never a workspace's vscbox.conf.
+
+NAMED VMs (TRUST ZONES)
+  Every workspace runs in a named VM: by default `default` (Colima's default
+  profile), or any named VM you create with `vscbox vm create <name>` (Colima
+  profile `vscbox-<name>`). A VM is the boundary a container escape lands in:
+  workspaces sharing a VM can reach each other's code and running containers
+  after an escape, though not your Mac or workspaces in other VMs.
+  Create separate VMs to group workspaces by trust level (for example, `work`,
+  `oss`, or a `--docker` VM) or isolate an untrusted repository in its own VM.
+  VMs have an independent lifecycle: `vscbox down` and `vscbox destroy` never
+  delete a VM (`down --stop-vm` stops an idle VM; `vm delete` deletes an
+  unreferenced named VM).
+  A volume belongs to one VM, so changing VSCBOX_VM cannot take the code with
+  it: `vscbox up` refuses, and moving deletes what the workspace had in the VM
+  it leaves. Push the code (or `vscbox cp` it out) from the old VM first, then
+  `vscbox up <name> --switch-vm`, which asks for the workspace name.
+
+NETWORK EGRESS
+  The box — the editor and every service next to it — is on a network with no
+  route out and no outside DNS. Its one way out is an egress proxy (mitmproxy,
+  pinned) that connects only to the hosts in egress.allow, and only when every
+  address the host resolves to is public: never your Mac's loopback, the VM, or
+  a private network. TLS is passed through, not decrypted — except to a host a
+  proxy secret is bound to, where the proxy puts the real credential into the
+  one header the binding names, with the workspace's own CA (trusted only by
+  this box, and valid only for those hosts). Tools that ignore HTTPS_PROXY fail
+  rather than get out. VSCBOX_EGRESS=open turns it off for a workspace (and
+  refuses proxy secrets); `vscbox verify` reports that. Anything the box can
+  read, it can still send to a host you allowed.
+
+WHAT COMPOSE MAY DO ON YOUR MAC
+  Before every compose command, vscbox reads the resolved compose model and
+  refuses to go on unless it reads nothing on your Mac except the editor's
+  image/ (a service's own build context is services/<service>/). Settings
+  compose would use to read host files or run host programs (provider, env_file,
+  label_file, build secrets/ssh/additional_contexts, include, extends, and any
+  setting vscbox does not know) are refused. Compose sees none of your shell's
+  environment beyond what the docker CLI needs; decrypted secrets travel only
+  in compose's process environment under random per-run names during create/up. `vscbox verify` lists the check per service.
+  Settings that would hand a container root on the VM instead of reading your
+  Mac (privileged, cap_add, devices, gpus, pid/ipc/uts/cgroup, userns_mode,
+  runtime, volumes_from, external_links, deploy, group_add, network_mode: host,
+  a security_opt other than no-new-privileges:true, and a bind mount of any VM
+  path vscbox did not put there, such as /var/run/docker.sock) are refused too.
+  `vscbox verify` reads each running container's settings back to confirm it.
+  The VM's Docker socket is refused everywhere, at every setting: vscbox renders
+  it for nothing, so there is no case in which a file may ask for it.
+
+DOCKER INSIDE THE BOX (docker compose, Testcontainers, docker build)
+  Off by default. Turn it on with a Docker-capable named VM and the workspace
+  opt-in:
+    vscbox vm create dind --docker
+    vscbox new <name> --vm dind
+    vscbox set <name> VSCBOX_DOCKER=true
+  A non-default VM with VSCBOX_VM_DOCKER=true is required: such a box runs with
+  its confinement reduced and needs unprivileged user namespaces permitted in
+  the VM, which is unconditionally refused on `default`. Every workspace placed
+  in a `--docker` VM shares that trust zone (create a separate named VM if you
+  want one workspace alone in it).
+  The box runs a Docker daemon OF ITS OWN, rootless, inside it. The VM's socket
+  is never handed over at any setting — so the egress proxy beside the box, and
+  the credentials that proxy holds, stay out of reach, and `vscbox verify`
+  fails if that socket ever appears in a box.
+  Containers you start run inside the box. A published port is on the box's own
+  localhost and `docker compose up` on your project works. They inherit the
+  box's network, so the egress allowlist governs them too. Java Testcontainers
+  works too, from Testcontainers 2.0.2 (1.21.4 on 1.x), with two settings -- see README.
+  Privileged containers do not run here, so neither does `kind`.
+  What it costs: this box runs without seccomp, AppArmor, the masked-path
+  protections or no-new-privileges — a rootless daemon needs all four off — and
+  unprivileged user namespaces are permitted in that `--docker` VM. It keeps
+  its capabilities, which is the line between this and a privileged container.
+  An escape from such a box is easier than from an ordinary one; it is still an
+  escape and not an API call.
+  The Docker packages are not installed by default: uncomment the stanza in
+  image/Dockerfile (`vscbox edit <name>`).
+
+KNOWN GAPS (details: README.md, "Known gaps")
+  Under the egress allowlist the box has no route to your Mac's 127.0.0.1, and
+  vscbox also drops container traffic to it in the VM (re-applied on every `up`;
+  `vscbox verify` checks both). What remains is the VM itself: after
+  a container escape, VM root can still reach that loopback — Lima offers no way
+  to turn the forwarding off, a permanent residual `verify` cannot test. Any
+  workspaces sharing the same VM also share its escape boundary (their code and
+  running containers), though not the files vscbox acts on or your Mac.
+  VSCBOX_DOCKER does not change what an escape reaches beyond its VM, but it
+  makes one easier: such a box runs without seccomp, AppArmor and the masked
+  paths. Place Docker-enabled boxes in a separate named VM to isolate them.
