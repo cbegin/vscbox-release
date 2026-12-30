@@ -216,6 +216,13 @@ with `vscbox vm create <name>` (backed by Colima profile `vscbox-<name>` and con
   push or export your code first.
 - Colima is always started with `--activate=false` and `--ssh-config=false`, leaving your
   active `docker` context and `~/.ssh/config` untouched.
+- **Known Colima multi-VM DNS issue (automatic workaround):** Colima (`0.10.3`, upstream
+  [`abiosoft/colima#1667`](https://github.com/abiosoft/colima/issues/1667)) can leave a VM's
+  `dnsmasq` config pinned to an old DHCP IP when multiple VMs run, breaking DNS in builds and
+  containers (`does not resolve` / `Temporary failure resolving`). VSCBox automatically detects
+  and repairs that stale IP on `vscbox up`, `vscbox vm start`, and `vscbox vm restart` without
+  touching any workspace volumes (do not run `colima delete`, which deletes workspace volumes).
+  This temporary workaround will be removed once fixed upstream.
 
 ### Images and companion services
 
@@ -519,13 +526,13 @@ zero skips allowed), complemented by `vscbox verify` against live runtimes:
 |---|---|---|
 | **Proxy sidecar suite** | Egress allowlist parsing, private/loopback/gateway IP blocking, SNI/Host/CONNECT agreement, credential header injection, and response scrubbing | 27 passed, 0 failed, 0 skipped |
 | **Distribution export suite** | Deterministic allowlist export, leak/license checks, offline `install.sh` build from exported tree, and target wipe-safety guards | 28 passed, 0 failed, 0 skipped |
-| **CLI Go unit suite** | Compose/network parsers, workspace CA RFC 5280 DNS name constraints, symlink-safe filesystem primitives, locking, signals, vault cryptography, and proxy/CLI contract parity | 291 passed, 0 failed, 0 skipped |
-| **Black-box CLI parity suite** | End-to-end CLI behavior against stubbed `docker`/`colima`: refusals before runtime calls, exit codes, `--porcelain` contracts, compose hardening, named VMs, Docker-in-box gates, vault flows, and `install.sh` | 2051 passed, 0 failed, 0 skipped |
+| **CLI Go unit suite** | Compose/network parsers, workspace CA RFC 5280 DNS name constraints, symlink-safe filesystem primitives, locking, signals, vault cryptography, and proxy/CLI contract parity | 308 passed, 0 failed, 0 skipped |
+| **Black-box CLI parity suite** | End-to-end CLI behavior against stubbed `docker`/`colima`: refusals before runtime calls, exit codes, `--porcelain` contracts, compose hardening, named VMs, Docker-in-box gates, vault flows, and `install.sh` | 2057 passed, 0 failed, 0 skipped |
 | **Web console unit & invariant suite** | Passkey WebAuthn verification, route auth coverage, CSP/XSS guards, bound step-up actions, vault passphrase handling, and UI regression invariants | 156 passed, 0 failed, 0 skipped |
 | **Web console API integration suite** | Live HTTP/SSE flows from the console server against the compiled `vscbox` binary across workspace, VM, secret, file, verify, and vault workflows | 134 steps run, 0 failed, 0 skipped |
 | **Runtime `vscbox verify`** | Live verification on your Mac of container/VM mounts, kernel confinement, egress proxy enforcement, and credential isolation | Run per workspace |
 
-*Last verified: 2026-12-17.*
+*Last verified: 2026-12-30.*
 
 ---
 

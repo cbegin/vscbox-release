@@ -366,7 +366,8 @@ func (a *app) cmdUp(args []string) error {
 		a.cleanupOtherVM(p, name)
 	}
 
-	if err := a.stmt(a.requireRuntime()); err != nil {
+	started, err := a.ensureRuntime()
+	if err := a.stmt(err); err != nil {
 		return err
 	}
 
@@ -383,6 +384,9 @@ func (a *app) cmdUp(args []string) error {
 	// Block the path from containers to the Mac's loopback.
 	// Applied on every up because it does not survive a VM restart.
 	a.applyLoopbackBlock()
+	if !started {
+		a.repairColimaDNS()
+	}
 
 	// The box's own daemon needs unprivileged user namespaces, which Ubuntu
 	// 24.04 denies by default. Never live-widen userns=0 on a running VM that

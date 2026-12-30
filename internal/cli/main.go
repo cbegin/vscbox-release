@@ -20,7 +20,7 @@ import (
 )
 
 // Version is VSCBOX_VERSION.
-const Version = "1.0.1"
+const Version = "1.0.2"
 
 //go:embed help.txt
 var helpText string

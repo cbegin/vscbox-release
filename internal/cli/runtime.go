@@ -3,7 +3,9 @@ package cli
 import (
 	"archive/tar"
 	"bytes"
+	_ "embed"
 	"errors"
+	"net/netip"
 	"os"
 	"strings"
 	"syscall"
@@ -33,6 +35,12 @@ const VMUsernsSysctl = "kernel.apparmor_restrict_unprivileged_userns"
 // VMDockerSock is the VM's socket, named only so the checks
 // can refuse it by name. vscbox renders no bind of this, ever.
 const VMDockerSock = "/var/run/docker.sock"
+
+// colimaDNSRepairScript is run via `colima ssh -- sudo sh -s` to repair stale
+// dnsmasq listen-address entries left by upstream abiosoft/colima#1667.
+//
+//go:embed colima-dns-repair.sh
+var colimaDNSRepairScript string
 
 // colimaArgs is colima's argv for args: the default VM, or the one named
 // after the workspace (selectVM's profile).
@@ -137,6 +145,7 @@ func (a *app) ensureRuntime() (bool, error) {
 	// running when the VM last stopped is started again by its restart
 	// policy as the daemon comes up, before any `up`.
 	a.applyLoopbackBlock()
+	a.repairColimaDNS()
 	if vcfg.Docker {
 		a.applyVMUserns()
 	}
@@ -165,6 +174,59 @@ func (a *app) applyLoopbackBlock() {
 // is in place in the VM. Used by verify.
 func (a *app) loopbackBlockPresent() bool {
 	return a.colimaQuiet("ssh", "--", "sudo", "iptables", "-C", "DOCKER-USER", "-d", VMHostLoopback, "-j", "DROP")
+}
+
+// parseIPv4Field validates a single IPv4 literal returned from inside the VM so
+// untrusted VM output can never reach terminal warnings or porcelain records.
+func parseIPv4Field(s string) (string, bool) {
+	addr, err := netip.ParseAddr(s)
+	if err != nil || !addr.Is4() {
+		return "", false
+	}
+	return addr.String(), true
+}
+
+// repairColimaDNS works around upstream Colima bug abiosoft/colima#1667:
+// Colima writes /etc/dnsmasq.d/01-colima.conf and /etc/resolv.conf once when a
+// VM profile is first created, binding dnsmasq to eth0's initial IPv4 address.
+// When a later DHCP lease (common when running multiple Colima VMs) assigns
+// eth0 a different IP, dnsmasq fails to start and all DNS in the VM breaks.
+//
+// No-op when VSCBOX_RUNTIME != colima, when colima is absent, or when the VM's
+// dnsmasq listen-address is already valid (including once upstream fixes the
+// bug). Safe to remove once upstream Colima refreshes 01-colima.conf on IP
+// changes.
+func (a *app) repairColimaDNS() {
+	if a.cfg.Runtime != "colima" || !a.haveColima() {
+		return
+	}
+	var stdout bytes.Buffer
+	rc := (tool.Cmd{
+		Env:    a.environ(),
+		Name:   "colima",
+		Args:   a.colimaArgs("ssh", "--", "sudo", "sh", "-s"),
+		Stdin:  strings.NewReader(colimaDNSRepairScript),
+		Stdout: &stdout,
+		Stderr: tool.Devnull(),
+	}).Run()
+	if rc != 0 {
+		out.Warn("could not check or repair Colima DNS in VM " + a.vmName() + " (upstream abiosoft/colima#1667) — if DNS fails inside the box, inspect it with:\n" +
+			"     colima" + a.profileSuffix(" -p ") + " ssh -- sudo systemctl status dnsmasq")
+		return
+	}
+	fields := strings.Fields(firstLine(strings.TrimSpace(tool.Trimmed(stdout.String()))))
+	switch {
+	case len(fields) == 3 && fields[0] == "repaired":
+		if oldIP, ok1 := parseIPv4Field(fields[1]); ok1 {
+			if curIP, ok2 := parseIPv4Field(fields[2]); ok2 {
+				out.Warn("repaired stale Colima DNS in VM " + a.vmName() + " (" + oldIP + " -> " + curIP + "; workaround for upstream abiosoft/colima#1667)")
+			}
+		}
+	case len(fields) == 2 && fields[0] == "restarted":
+		if curIP, ok := parseIPv4Field(fields[1]); ok {
+			out.Warn("restarted failed Colima dnsmasq in VM " + a.vmName() + " (" + curIP + "; workaround for upstream abiosoft/colima#1667)")
+		}
+	}
 }
 
 // usernsValue is the VM's VMUsernsSysctl value, only its 0s and 1s kept.

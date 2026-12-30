@@ -785,6 +785,7 @@ func (a *app) cmdVMStart(args []string) error {
 		// Never widen userns=0 on a VM that booted with VSCBOX_VM_DOCKER=false
 		// (recorded in .applied-<name>); that requires `vscbox vm restart`.
 		va.applyLoopbackBlock()
+		va.repairColimaDNS()
 		if vcfg.Docker {
 			forbids, ferr := va.vmAppliedForbidsDocker(name)
 			if ferr != nil {
